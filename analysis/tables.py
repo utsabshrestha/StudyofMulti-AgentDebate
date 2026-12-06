@@ -142,14 +142,24 @@ def by_round_table(run: Run) -> pd.DataFrame:
 
 
 # ----------------------------------------------------------------------------------------------- 6. flips
-def _flip_row(base: dict, c) -> dict:
+def _flip_row(base: dict, per_item: list, strata) -> dict:
+    """per_item: one Counter (CC/CW/WC/WW) per item. Rates pool all agent-rounds; CIs (`*_ci_lo/hi`) are an
+    item-level cluster bootstrap (DESIGN §8). Wilson intervals are kept as `*_wilson_lo/hi` for comparison only."""
+    from collections import Counter
+    c = sum(per_item, Counter())
     n_c, n_w = c["CC"] + c["CW"], c["WC"] + c["WW"]
     tot = n_c + n_w
-    h_lo, h_hi = M.wilson(c["CW"], n_c)
-    g_lo, g_hi = M.wilson(c["WC"], n_w)
+    _, h_lo, h_hi = M.cluster_bootstrap_ratio([x["CW"] for x in per_item],
+                                              [x["CC"] + x["CW"] for x in per_item], strata)
+    _, g_lo, g_hi = M.cluster_bootstrap_ratio([x["WC"] for x in per_item],
+                                              [x["WC"] + x["WW"] for x in per_item], strata)
+    hw_lo, hw_hi = M.wilson(c["CW"], n_c)
+    gw_lo, gw_hi = M.wilson(c["WC"], n_w)
     return {**base, "n_transitions": tot, "n_CC": c["CC"], "n_CW": c["CW"], "n_WC": c["WC"], "n_WW": c["WW"],
-            "harmful_rate": M.rate(c["CW"], n_c), "harmful_lo": h_lo, "harmful_hi": h_hi,
-            "helpful_rate": M.rate(c["WC"], n_w), "helpful_lo": g_lo, "helpful_hi": g_hi,
+            "harmful_rate": M.rate(c["CW"], n_c), "harmful_ci_lo": h_lo, "harmful_ci_hi": h_hi,
+            "helpful_rate": M.rate(c["WC"], n_w), "helpful_ci_lo": g_lo, "helpful_ci_hi": g_hi,
+            "harmful_wilson_lo": hw_lo, "harmful_wilson_hi": hw_hi,
+            "helpful_wilson_lo": gw_lo, "helpful_wilson_hi": gw_hi,
             "share_CC": M.rate(c["CC"], tot), "share_CW": M.rate(c["CW"], tot),
             "share_WC": M.rate(c["WC"], tot), "share_WW": M.rate(c["WW"], tot)}
 
@@ -160,16 +170,16 @@ def flips_table(run: Run) -> pd.DataFrame:
     for m in run.methods.values():
         if m.kind not in MULTI:
             continue
-        for ds, items, _ in _scopes(run, m):
-            per_r: dict[int, Counter] = {}
-            for x in items:
-                for r, c in M.flip_counts(x.corr).items():
-                    per_r.setdefault(r, Counter()).update(c)
+        for ds, items, strata in _scopes(run, m):
+            per_item = [M.flip_counts(x.corr) for x in items]       # [item] -> {r: Counter}
+            rs = sorted({r for d in per_item for r in d})
             base = {"dataset": ds, "condition": m.condition, "cond_short": m.cond_short, "method": m.label,
                     "kind": m.kind, "method_name": m.name, "n_items": len(items)}
-            for r in sorted(per_r):
-                rows.append(_flip_row({**base, "transition": f"{r - 1}->{r}"}, per_r[r]))
-            rows.append(_flip_row({**base, "transition": POOLED}, sum(per_r.values(), Counter())))
+            for r in rs:
+                rows.append(_flip_row({**base, "transition": f"{r - 1}->{r}"},
+                                      [d.get(r, Counter()) for d in per_item], strata))
+            rows.append(_flip_row({**base, "transition": POOLED},
+                                  [sum(d.values(), Counter()) for d in per_item], strata))
     return pd.DataFrame(rows)
 
 
@@ -181,12 +191,17 @@ def conformity_table(run: Run, flips: pd.DataFrame) -> pd.DataFrame:
             continue
         for ds, items, strata in _scopes(run, m):
             q = {}
+            item_q, item_a = [], []   # per item, summed over transitions (for the cluster bootstrap)
             for x in items:
-                for r, (nq, na) in M.conformity_counts(x.ans).items():
+                cc = M.conformity_counts(x.ans)
+                item_q.append(sum(v[0] for v in cc.values()))
+                item_a.append(sum(v[1] for v in cc.values()))
+                for r, (nq, na) in cc.items():
                     a, b = q.get(r, (0, 0))
                     q[r] = (a + nq, b + na)
             nq, na = sum(v[0] for v in q.values()), sum(v[1] for v in q.values())
-            lo, hi = M.wilson(na, nq)
+            _, lo, hi = M.cluster_bootstrap_ratio(item_a, item_q, strata)
+            w_lo, w_hi = M.wilson(na, nq)
             gap, gap_lo, gap_hi = M.bootstrap_ci([float(M.oracle_gap_item(x.corr, x.correct)) for x in items],
                                                  strata)
             unan = [M.unanimous(x.ans[-1]) for x in items]
@@ -197,13 +212,14 @@ def conformity_table(run: Run, flips: pd.DataFrame) -> pd.DataFrame:
                    "kind": m.kind, "method_name": m.name, "n_items": len(items),
                    "accuracy": float(np.mean([x.correct for x in items])),
                    "conf_n_qualifying": nq, "conf_n_adopted": na, "conformity": M.rate(na, nq),
-                   "conf_lo": lo, "conf_hi": hi}
+                   "conf_ci_lo": lo, "conf_ci_hi": hi, "conf_wilson_lo": w_lo, "conf_wilson_hi": w_hi}
             for r in sorted(q):
                 row[f"conformity_r{r}"] = M.rate(q[r][1], q[r][0])
                 row[f"conf_n_r{r}"] = q[r][0]
             row.update({
-                "harmful_rate": float(f.harmful_rate.iloc[0]) if len(f) else float("nan"),
-                "helpful_rate": float(f.helpful_rate.iloc[0]) if len(f) else float("nan"),
+                **{col: (float(f[col].iloc[0]) if len(f) else float("nan"))
+                   for col in ("harmful_rate", "harmful_ci_lo", "harmful_ci_hi",
+                               "helpful_rate", "helpful_ci_lo", "helpful_ci_hi")},
                 "oracle_gap": gap, "oracle_gap_lo": gap_lo, "oracle_gap_hi": gap_hi,
                 "oracle_any_correct": float(np.mean([any(any(rw) for rw in x.corr) for x in items])),
                 "unanimity": float(np.mean(unan)), "n_unanimous": len(acc_u),

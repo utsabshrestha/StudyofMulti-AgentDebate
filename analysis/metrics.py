@@ -137,6 +137,28 @@ def paired_bootstrap(a: Sequence[float], b: Sequence[float], strata: Sequence | 
     return bootstrap_ci(d, strata, n_boot, seed)
 
 
+def cluster_bootstrap_ratio(num: Sequence[float], den: Sequence[float], strata: Sequence | None = None,
+                            n_boot: int = N_BOOT, seed: int = SEED) -> tuple[float, float, float]:
+    """Pooled rate sum(num) / sum(den) with a 95% item-level CLUSTER bootstrap CI (DESIGN §8).
+
+    num[j], den[j] are the counts contributed by item j (e.g. den = agent-round transitions that started correct,
+    num = those that became wrong). Items are resampled with replacement, so all agent-rounds of one item move
+    together: this respects the correlation between agents of the same item, unlike Wilson (which treats every
+    agent-round as independent). Items with den = 0 stay in the resample (they are part of the item population).
+    Resamples whose total den is 0 are dropped. With strata, items are resampled within each stratum."""
+    num = np.asarray(num, dtype=float)
+    den = np.asarray(den, dtype=float)
+    if len(num) != len(den):
+        raise ValueError("num and den must have one entry per item")
+    if len(den) == 0 or den.sum() == 0:
+        return float("nan"), float("nan"), float("nan")
+    idx = _boot_index(len(den), strata, n_boot, seed)
+    bn, bd = num[idx].sum(axis=1), den[idx].sum(axis=1)
+    ok = bd > 0
+    lo, hi = np.percentile(bn[ok] / bd[ok], [2.5, 97.5])
+    return float(num.sum() / den.sum()), float(lo), float(hi)
+
+
 def mcnemar_exact(a: Sequence[bool], b: Sequence[bool]) -> tuple[int, int, float]:
     """Exact McNemar test. Returns (n_a_only, n_b_only, two-sided p): a binomial test of n_a_only successes
     out of the n_a_only + n_b_only discordant pairs at p = 0.5. No discordant pairs -> p = 1."""
@@ -153,7 +175,8 @@ def rate(num: int, den: int) -> float:
 
 def wilson(num: int, den: int, z: float = 1.959964) -> tuple[float, float]:
     """Wilson 95% interval for a proportion. NOTE: treats cases as independent (agents within an item are not),
-    so it is somewhat too narrow for pooled flip/conformity rates. Use it as a rough guide only."""
+    so it is too narrow for pooled flip/conformity rates. Kept only as `*_wilson_lo/hi` columns for comparison;
+    the reported CIs (`*_ci_lo/hi`) come from cluster_bootstrap_ratio."""
     if den == 0:
         return float("nan"), float("nan")
     p = num / den

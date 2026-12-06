@@ -47,7 +47,7 @@ def test_conditional_flip_rates():
     f = M.flip_counts(corr)
     assert f[2] == {"CW": 1, "CC": 1, "WW": 1}
     assert f[3] == {"WW": 1, "CC": 1, "WC": 1}
-    row = T._flip_row({}, f[2] + f[3])
+    row = T._flip_row({}, [f[2] + f[3]], None)  # one item
     assert row["harmful_rate"] == pytest.approx(1 / 3)   # C at r-1: CC,CW,CC -> 1 of 3 became W
     assert row["helpful_rate"] == pytest.approx(1 / 3)   # W at r-1: WW,WW,WC -> 1 of 3 became C
     assert row["share_CW"] == pytest.approx(1 / 6)
@@ -117,6 +117,36 @@ def test_bootstrap_deterministic_and_paired():
     # stratified: every resample keeps the stratum sizes, so a constant-per-stratum vector has zero width
     m, lo, hi = M.bootstrap_ci([1, 1, 0, 0, 0, 0], strata=["a", "a", "b", "b", "b", "b"])
     assert lo == hi == pytest.approx(1 / 3)
+
+
+def test_cluster_bootstrap_ratio():
+    # point estimate is the pooled ratio sum(num)/sum(den), not the mean of per-item ratios
+    m, lo, hi = M.cluster_bootstrap_ratio([1, 0, 2, 0], [1, 3, 2, 0])
+    assert m == pytest.approx(3 / 6) and lo <= m <= hi
+    assert M.cluster_bootstrap_ratio([1, 0, 2, 0], [1, 3, 2, 0]) == (m, lo, hi)  # seed 0 -> reproducible
+    # every item has the same rate -> every resample has that rate -> zero-width CI
+    assert M.cluster_bootstrap_ratio([1, 2, 3], [2, 4, 6]) == pytest.approx((0.5, 0.5, 0.5))
+    assert all(math.isnan(v) for v in M.cluster_bootstrap_ratio([0, 0], [0, 0]))
+    assert all(math.isnan(v) for v in M.cluster_bootstrap_ratio([], []))
+    with pytest.raises(ValueError):
+        M.cluster_bootstrap_ratio([1], [1, 2])
+
+
+def test_cluster_bootstrap_wider_than_wilson_when_agents_correlated():
+    # 40 items x 3 agents, perfectly correlated within an item (all 3 flip or none): effectively 40 cases, not 120.
+    # Wilson treats the 120 agent-rounds as independent and is too narrow; the item-level bootstrap is not.
+    num = [3] * 10 + [0] * 30
+    den = [3] * 40
+    m, lo, hi = M.cluster_bootstrap_ratio(num, den)
+    w_lo, w_hi = M.wilson(sum(num), sum(den))
+    assert m == pytest.approx(0.25)
+    assert (hi - lo) > 1.4 * (w_hi - w_lo)
+
+
+def test_cluster_bootstrap_stratified():
+    # stratum a: rate 1, stratum b: rate 0, equal den -> pooled rate is fixed by the strata sizes
+    m, lo, hi = M.cluster_bootstrap_ratio([1, 1, 0, 0], [1, 1, 1, 1], strata=["a", "a", "b", "b"])
+    assert m == lo == hi == pytest.approx(0.5)
 
 
 def test_wilson():
@@ -204,6 +234,8 @@ def test_end_to_end_tables(tiny_run):
     # debate r1->r2 correctness: i1 [T,F,F]->[F,F,F]: CW + 2 WW; i2 all CC; i3 [F,F,T]->[T,T,T]: 2 WC + CC
     assert (d.n_CC, d.n_CW, d.n_WC, d.n_WW) == (4, 1, 2, 2)
     assert d.harmful_rate == pytest.approx(1 / 5) and d.helpful_rate == pytest.approx(2 / 4)
+    for col in ("harmful", "helpful"):  # cluster-bootstrap CI columns exist and bracket the point estimate
+        assert d[f"{col}_ci_lo"] <= d[f"{col}_rate"] <= d[f"{col}_ci_hi"]
 
     conf = T.conformity_table(run, fl).set_index("kind")
     # debate: i1 agent0 (peers 2,2) adopts; i2 none differ; i3 all differ -> excluded
