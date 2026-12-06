@@ -1,0 +1,22 @@
+dataset,comparison,condition_a,method_a,condition_b,method_b,n,acc_a,acc_b,diff,diff_lo,diff_hi,n_a_only,n_b_only,mcnemar_p,tokens_a,tokens_b,prompt_tokens_a,prompt_tokens_b
+gsm_hard,debate - refl,qwen27b×3,Debate 3×3,qwen27b×3,Refl 3×3,5,0.8,0.8,0,0,0,0,0,1,22175.6,14156.4,15480,6367.4
+mmlu_pro,debate - refl,qwen27b×3,Debate 3×3,qwen27b×3,Refl 3×3,5,0.8,0.8,0,0,0,0,0,1,30156.4,20901,21560.4,9976.2
+pooled,debate - refl,qwen27b×3,Debate 3×3,qwen27b×3,Refl 3×3,10,0.8,0.8,0,0,0,0,0,1,26166,17528.7,18520.2,8171.8
+gsm_hard,debate - sc,qwen27b×3,Debate 3×3,qwen27b×3,SC@9,5,0.8,0.8,0,0,0,0,0,1,22175.6,7143.8,15480,849.6
+mmlu_pro,debate - sc,qwen27b×3,Debate 3×3,qwen27b×3,SC@9,5,0.8,0.8,0,0,0,0,0,1,30156.4,14503.6,21560.4,1614.6
+pooled,debate - sc,qwen27b×3,Debate 3×3,qwen27b×3,SC@9,10,0.8,0.8,0,0,0,0,0,1,26166,10823.7,18520.2,1232.1
+gsm_hard,debate_evd - debate,qwen27b×3,Debate-evd 3×3,qwen27b×3,Debate 3×3,5,0.8,0.8,0,0,0,0,0,1,18590.2,22175.6,12840,15480
+mmlu_pro,debate_evd - debate,qwen27b×3,Debate-evd 3×3,qwen27b×3,Debate 3×3,5,0.8,0.8,0,0,0,0,0,1,29452,30156.4,20963.4,21560.4
+pooled,debate_evd - debate,qwen27b×3,Debate-evd 3×3,qwen27b×3,Debate 3×3,10,0.8,0.8,0,0,0,0,0,1,24021.1,26166,16901.7,18520.2
+gsm_hard,refl - sc,qwen27b×3,Refl 3×3,qwen27b×3,SC@9,5,0.8,0.8,0,0,0,0,0,1,14156.4,7143.8,6367.4,849.6
+mmlu_pro,refl - sc,qwen27b×3,Refl 3×3,qwen27b×3,SC@9,5,0.8,0.8,0,0,0,0,0,1,20901,14503.6,9976.2,1614.6
+pooled,refl - sc,qwen27b×3,Refl 3×3,qwen27b×3,SC@9,10,0.8,0.8,0,0,0,0,0,1,17528.7,10823.7,8171.8,1232.1
+gsm_hard,debate - refl,"mixed(qwen27b,gemma12b,gemma31b)",Debate 3×3,"mixed(qwen27b,gemma12b,gemma31b)",Refl 3×3,5,1,1,0,0,0,0,0,1,15475.2,9052.4,10897.8,4365.6
+mmlu_pro,debate - refl,"mixed(qwen27b,gemma12b,gemma31b)",Debate 3×3,"mixed(qwen27b,gemma12b,gemma31b)",Refl 3×3,5,0.8,1,-0.2,-0.6,0,0,1,1,21916.2,13685.6,15606.8,6735
+pooled,debate - refl,"mixed(qwen27b,gemma12b,gemma31b)",Debate 3×3,"mixed(qwen27b,gemma12b,gemma31b)",Refl 3×3,10,0.9,1,-0.1,-0.3,0,0,1,1,18695.7,11369,13252.3,5550.3
+gsm_hard,refl: mixed - member,"mixed(qwen27b,gemma12b,gemma31b)",Refl 3×3,qwen27b×3,Refl 3×3,5,1,0.8,0.2,0,0.6,1,0,1,9052.4,14156.4,4365.6,6367.4
+mmlu_pro,refl: mixed - member,"mixed(qwen27b,gemma12b,gemma31b)",Refl 3×3,qwen27b×3,Refl 3×3,5,1,0.8,0.2,0,0.6,1,0,1,13685.6,20901,6735,9976.2
+pooled,refl: mixed - member,"mixed(qwen27b,gemma12b,gemma31b)",Refl 3×3,qwen27b×3,Refl 3×3,10,1,0.8,0.2,0,0.5,2,0,0.5,11369,17528.7,5550.3,8171.8
+gsm_hard,debate: mixed - member,"mixed(qwen27b,gemma12b,gemma31b)",Debate 3×3,qwen27b×3,Debate 3×3,5,1,0.8,0.2,0,0.6,1,0,1,15475.2,22175.6,10897.8,15480
+mmlu_pro,debate: mixed - member,"mixed(qwen27b,gemma12b,gemma31b)",Debate 3×3,qwen27b×3,Debate 3×3,5,0.8,0.8,0,0,0,0,0,1,21916.2,30156.4,15606.8,21560.4
+pooled,debate: mixed - member,"mixed(qwen27b,gemma12b,gemma31b)",Debate 3×3,qwen27b×3,Debate 3×3,10,0.9,0.8,0.1,0,0.3,1,0,1,18695.7,26166,13252.3,18520.2

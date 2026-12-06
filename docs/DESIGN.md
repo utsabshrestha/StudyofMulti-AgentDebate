@@ -130,6 +130,7 @@ Only the previous round is shown (short memory). **Never pass hidden reasoning**
 - **Flip analysis** (debate and reflection), per agent, per round transition r-1→r. Use **conditional** rates:
   harmful flip = P(wrong at r | correct at r-1) ("vulnerability", as in Bertalanič); helpful flip = P(correct at r | wrong at r-1).
   The figure may also show the unconditional shares of C→C, C→W, W→C, W→W.
+- Flip/conformity CIs: item-level **cluster bootstrap** (agents within an item are correlated), not Wilson.
 - **Conformity:** computed only where the agent's two peers **agree** with each other at r-1 and the agent differs from them:
   P(agent adopts the peers' answer at r). Report how many cases qualify.
   **Chance baseline:** compute the same quantity for self_reflection (where peers are invisible). Debate minus
@@ -147,20 +148,23 @@ Only the previous round is shown (short memory). **Never pass hidden reasoning**
 | 4 Analysis | §8 (scripts can be built against smoke results while Phase 3 runs) |
 | 5 Paper / 6 Slides | IEEEtran; skeleton and related work are written in parallel with Phases 1–3 |
 
-**Pilot results (2026-12-06, n=30, 90 single-call samples per cell, thinking off unless noted)**
-| model | gsm_hard single-call acc | mmlu_pro single-call acc | truncated @4096 |
+**Pilot results (2026-12-06, n=30, SC@1 over 90 samples; final numbers from results/summary/pilot_sck.csv, recomputed in report 003.
+An earlier version of this table used partial data and overstated gptoss/qwen on MMLU-Pro.)**
+| model | gsm_hard | mmlu_pro | note |
 |---|---|---|---|
-| gemma12b | 0.83 | 0.76 | ~1% |
-| gemma31b | 0.84 | 0.77 | 0% |
-| gptoss (effort low) | 0.80 | 0.79 | 0% |
-| qwen27b | 0.76 | 0.79 | 5–6% → **8/10 finish at 8192** |
-| qwen27b thinking ON | 0.89 | 0.94 (17 items) | ~1% (16384 cap) |
-→ all thinking-off models are in the 30–90% headroom band. Thinking ON is close to the ceiling on mmlu_pro.
+| gemma12b | 0.833 | 0.756 | |
+| gemma31b | 0.844 | 0.767 | |
+| gptoss (effort low) | 0.800 | 0.700 | |
+| qwen27b @4096 | 0.733 | 0.733 | 13% truncated on MMLU-Pro at 4096 → main uses 8192 (early main: ≤1.6% truncated) |
+| qwen27b thinking ON | 0.867 | 0.798 (28 items) | |
+→ all models are in the 30–90% headroom band. **The mixed team is cross-family but not equal-strength on MMLU-Pro** (gptoss and qwen are
+~5–7 points below gemma31b). RQ2 therefore compares the mixed team against EACH member's homogeneous team (paired: `mixed - member`),
+and the paper must not claim "equal strength".
 
 **Final main matrix (configs/main.yaml, n=150/dataset, launched 2026-12-06 12:24 via scripts/run_main.sh)**
 - `max_tokens` = 8192 for every thinking-off model (and gpt-oss at effort low); 16384 for thinking ON.
-- **Mixed team changed to cross-family, similar strength: [gemma31b, gptoss, qwen27b]** (three model families, pilot accuracy
-  0.775–0.805). This separates *diversity* from *capability*. The earlier idea [qwen27b, gemma31b, gemma12b] had two Gemmas
+- **Mixed team changed to cross-family: [gemma31b, gptoss, qwen27b]** (three model families; similar on gsm_hard, a 5–7 point spread on
+  mmlu_pro, see the table above). The earlier idea [qwen27b, gemma31b, gemma12b] had two Gemmas
   and a weaker member. Agents are ordered by pilot accuracy (tie-break goes to the lowest index). Caveat: gpt-oss still reasons briefly at effort low.
 | Prio | Methods | unique calls/item (round 1 shared) |
 |---|---|---|

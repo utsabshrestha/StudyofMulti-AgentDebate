@@ -1,0 +1,4 @@
+alias,endpoint_model,served_models,n_calls_logged,n_uncached,latency_mean_s,latency_median_s,latency_p90_s,truncated_pct_uncached
+qwen27b,qwen3-small,Qwen/Qwen3.8-27B-FP8,436,430,8.63821,5.4185,18.6043,5.11628
+gemma31b,gemma,google/gemma-4-31B-it-qat-w4a16-ct,66,60,6.7094,5.961,9.9234,0
+gemma12b,gemma-small,google/gemma-4-12B-it-qat-w4a16-ct,66,60,8.60422,8.2225,11.555,0

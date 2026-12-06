@@ -10,6 +10,8 @@ dependencies = [
     "datasets>=2.20",
     "tqdm>=4.66",
     "pandas>=2.2",
+    "matplotlib>=3.11.2",
+    "scipy>=1.17.1",
 ]
 
 [dependency-groups]
@@ -24,3 +26,4 @@ packages = ["src/madlab"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

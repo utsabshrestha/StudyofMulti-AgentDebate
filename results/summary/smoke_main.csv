@@ -1,0 +1,25 @@
+dataset,condition,cond_short,method,kind,method_name,n,n_errors,accuracy,acc_lo,acc_hi,mean_calls,mean_prompt_tokens,mean_completion_tokens,mean_total_tokens,unparseable_pct,step_unparseable_pct,truncated_pct,tie_pct
+gsm_hard,qwen27b×3,qwen27b,Single,single,single_qwen27b,5,0,0.8,0.4,1,1,94.4,545.2,639.6,0,0,0,
+mmlu_pro,qwen27b×3,qwen27b,Single,single,single_qwen27b,5,0,0.8,0.4,1,1,179.4,1401,1580.4,20,20,0,
+pooled,qwen27b×3,qwen27b,Single,single,single_qwen27b,10,0,0.8,0.5,1,1,136.9,973.1,1110,10,10,0,
+gsm_hard,qwen27b×3,qwen27b,Single (SC sample 0),single_derived,sc9_qwen27b,5,0,0.8,0.4,1,1,94.4,572.4,666.8,0,0,0,
+gsm_hard,qwen27b×3,qwen27b,SC@9,sc,sc9_qwen27b,5,0,0.8,0.4,1,9,849.6,6294.2,7143.8,0,0,0,0
+mmlu_pro,qwen27b×3,qwen27b,Single (SC sample 0),single_derived,sc9_qwen27b,5,0,0.8,0.4,1,1,179.4,1408.4,1587.8,0,0,0,
+mmlu_pro,qwen27b×3,qwen27b,SC@9,sc,sc9_qwen27b,5,0,0.8,0.4,1,9,1614.6,12889,14503.6,0,4.44444,0,0
+pooled,qwen27b×3,qwen27b,Single (SC sample 0),single_derived,sc9_qwen27b,10,0,0.8,0.5,1,1,136.9,990.4,1127.3,0,0,0,
+pooled,qwen27b×3,qwen27b,SC@9,sc,sc9_qwen27b,10,0,0.8,0.5,1,9,1232.1,9591.6,10823.7,0,2.22222,0,0
+gsm_hard,qwen27b×3,qwen27b,Refl 3×3,refl,refl3x3_qwen27b,5,0,0.8,0.4,1,9,6367.4,7789,14156.4,0,0,0,0
+mmlu_pro,qwen27b×3,qwen27b,Refl 3×3,refl,refl3x3_qwen27b,5,0,0.8,0.4,1,9,9976.2,10924.8,20901,0,0,0,20
+pooled,qwen27b×3,qwen27b,Refl 3×3,refl,refl3x3_qwen27b,10,0,0.8,0.5,1,9,8171.8,9356.9,17528.7,0,0,0,10
+gsm_hard,qwen27b×3,qwen27b,Debate 3×3,debate,debate3x3_qwen27b,5,0,0.8,0.4,1,9,15480,6695.6,22175.6,0,0,0,0
+mmlu_pro,qwen27b×3,qwen27b,Debate 3×3,debate,debate3x3_qwen27b,5,0,0.8,0.4,1,9,21560.4,8596,30156.4,0,0,0,0
+pooled,qwen27b×3,qwen27b,Debate 3×3,debate,debate3x3_qwen27b,10,0,0.8,0.5,1,9,18520.2,7645.8,26166,0,0,0,0
+gsm_hard,qwen27b×3,qwen27b,Debate-evd 3×3,debate_evd,debate3x3_qwen27b_evd,5,0,0.8,0.4,1,9,12840,5750.2,18590.2,0,0,0,0
+mmlu_pro,qwen27b×3,qwen27b,Debate-evd 3×3,debate_evd,debate3x3_qwen27b_evd,5,0,0.8,0.4,1,9,20963.4,8488.6,29452,0,2.22222,0,0
+pooled,qwen27b×3,qwen27b,Debate-evd 3×3,debate_evd,debate3x3_qwen27b_evd,10,0,0.8,0.5,1,9,16901.7,7119.4,24021.1,0,1.11111,0,0
+gsm_hard,"mixed(qwen27b,gemma12b,gemma31b)",mixed,Refl 3×3,refl,refl3x3_mixed,5,0,1,1,1,9,4365.6,4686.8,9052.4,0,0,0,0
+mmlu_pro,"mixed(qwen27b,gemma12b,gemma31b)",mixed,Refl 3×3,refl,refl3x3_mixed,5,0,1,1,1,9,6735,6950.6,13685.6,0,2.22222,0,0
+pooled,"mixed(qwen27b,gemma12b,gemma31b)",mixed,Refl 3×3,refl,refl3x3_mixed,10,0,1,1,1,9,5550.3,5818.7,11369,0,1.11111,0,0
+gsm_hard,"mixed(qwen27b,gemma12b,gemma31b)",mixed,Debate 3×3,debate,debate3x3_mixed,5,0,1,1,1,9,10897.8,4577.4,15475.2,0,0,0,0
+mmlu_pro,"mixed(qwen27b,gemma12b,gemma31b)",mixed,Debate 3×3,debate,debate3x3_mixed,5,0,0.8,0.4,1,9,15606.8,6309.4,21916.2,0,0,0,0
+pooled,"mixed(qwen27b,gemma12b,gemma31b)",mixed,Debate 3×3,debate,debate3x3_mixed,10,0,0.9,0.7,1,9,13252.3,5443.4,18695.7,0,0,0,0

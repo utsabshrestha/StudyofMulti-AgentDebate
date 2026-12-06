@@ -1,0 +1,6 @@
+alias,endpoint_model,served_models,n_calls_logged,n_uncached,latency_mean_s,latency_median_s,latency_p90_s,truncated_pct_uncached
+gemma12b,gemma-small,google/gemma-4-12B-it-qat-w4a16-ct,180,180,14.1531,11.194,23.6226,1.11111
+qwen27b,qwen3-small,Qwen/Qwen3.8-27B-FP8,180,180,31.8614,7.8795,66.6167,9.44444
+gemma31b,gemma,google/gemma-4-31B-it-qat-w4a16-ct,180,180,8.28282,6.62,13.3205,0
+qwen27b_think,qwen3-small,Qwen/Qwen3.8-27B-FP8,176,176,57.0202,9.9415,177.781,2.84091
+gptoss,gpt-oss,openai/gpt-oss-120b,180,180,15.183,13.352,28.5096,0
