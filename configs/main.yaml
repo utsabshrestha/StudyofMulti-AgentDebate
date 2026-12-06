@@ -1,0 +1,40 @@
+# Phase 3 main experiment (DESIGN §9, revised after the pilot on 2026-12-06).
+# Round-1 generations are shared across methods (DESIGN §6). Pilot calls with identical settings are reused from the cache.
+run_name: main
+
+models:
+  gemma31b:      {model: gemma,       thinking: false, max_tokens: 8192}   # google/gemma-4-31B-it
+  gptoss:        {model: gpt-oss,     reasoning_effort: low, max_tokens: 8192}  # openai/gpt-oss-120b
+  qwen27b:       {model: qwen3-small, thinking: false, max_tokens: 8192}   # Qwen/Qwen3.8-27B-FP8
+  gemma12b:      {model: gemma-small, thinking: false, max_tokens: 8192}   # google/gemma-4-12B-it
+  qwen27b_think: {model: qwen3-small, thinking: true,  max_tokens: 16384}
+
+datasets:
+  - {name: gsm_hard, n: 150, seed: 0}
+  - {name: mmlu_pro, n: 150, seed: 0}
+
+methods:
+  # ---- P1: three homogeneous teams (one per model family) + the cross-family mixed team ----
+  - {name: sc9_qwen27b,         type: self_consistency, model: qwen27b,  k: 9, temperature: 0.7}
+  - {name: refl3x3_qwen27b,     type: self_reflection,  model: qwen27b,  n_agents: 3, rounds: 3, temperature: 0.7}
+  - {name: debate3x3_qwen27b,   type: debate, agents: [qwen27b, qwen27b, qwen27b],   rounds: 3, temperature: 0.7}
+  - {name: sc9_gemma31b,        type: self_consistency, model: gemma31b, k: 9, temperature: 0.7}
+  - {name: refl3x3_gemma31b,    type: self_reflection,  model: gemma31b, n_agents: 3, rounds: 3, temperature: 0.7}
+  - {name: debate3x3_gemma31b,  type: debate, agents: [gemma31b, gemma31b, gemma31b], rounds: 3, temperature: 0.7}
+  - {name: sc9_gptoss,          type: self_consistency, model: gptoss,   k: 9, temperature: 0.7}
+  - {name: refl3x3_gptoss,      type: self_reflection,  model: gptoss,   n_agents: 3, rounds: 3, temperature: 0.7}
+  - {name: debate3x3_gptoss,    type: debate, agents: [gptoss, gptoss, gptoss],       rounds: 3, temperature: 0.7}
+  # mixed: 3 families of similar pilot accuracy, ordered by pilot accuracy (tie-break -> lowest index)
+  - {name: refl3x3_mixed,       type: self_reflection,  agents: [gemma31b, gptoss, qwen27b], rounds: 3, temperature: 0.7}
+  - {name: debate3x3_mixed,     type: debate,           agents: [gemma31b, gptoss, qwen27b], rounds: 3, temperature: 0.7}
+  # ---- P2: evidence-required update rule (RQ4) + a smaller homogeneous team ----
+  - {name: debate3x3_qwen27b_evd, type: debate, agents: [qwen27b, qwen27b, qwen27b], rounds: 3, temperature: 0.7, update_rule: evidence}
+  - {name: debate3x3_mixed_evd,   type: debate, agents: [gemma31b, gptoss, qwen27b], rounds: 3, temperature: 0.7, update_rule: evidence}
+  - {name: sc9_gemma12b,        type: self_consistency, model: gemma12b, k: 9, temperature: 0.7}
+  - {name: refl3x3_gemma12b,    type: self_reflection,  model: gemma12b, n_agents: 3, rounds: 3, temperature: 0.7}
+  - {name: debate3x3_gemma12b,  type: debate, agents: [gemma12b, gemma12b, gemma12b], rounds: 3, temperature: 0.7}
+  # ---- P3: thinking ON (RQ3) ----
+  - {name: refl3x3_qwen27b_think,   type: self_reflection, model: qwen27b_think, n_agents: 3, rounds: 3, temperature: 0.7}
+  - {name: debate3x3_qwen27b_think, type: debate, agents: [qwen27b_think, qwen27b_think, qwen27b_think], rounds: 3, temperature: 0.7}
+
+max_concurrency: 64

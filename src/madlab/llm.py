@@ -76,9 +76,12 @@ class _Cache:
         row = self.db.execute("SELECT value FROM cache WHERE key=?", (key,)).fetchone()
         return json.loads(row[0]) if row else None
 
-    def put(self, key: str, value: dict) -> None:
-        self.db.execute("INSERT OR REPLACE INTO cache VALUES (?, ?)", (key, json.dumps(value)))
+    def put(self, key: str, value: dict) -> dict:
+        """First writer wins (also across processes): if another call already stored this key, keep and
+        return the stored value, so every method sharing a key sees the identical generation."""
+        self.db.execute("INSERT OR IGNORE INTO cache VALUES (?, ?)", (key, json.dumps(value)))
         self.db.commit()
+        return self.get(key)
 
 
 class LLMClient:
@@ -100,6 +103,7 @@ class LLMClient:
         self._clients: dict[str, AsyncOpenAI] = {}
         self._timeout = timeout_s
         self._log_lock = asyncio.Lock()
+        self._inflight: dict[str, asyncio.Future] = {}  # key -> pending result (dedupes concurrent identical calls)
         self.retry_counts: Counter[str] = Counter()  # error kind -> number of retried attempts
 
     def _client(self, endpoint: str) -> AsyncOpenAI:
@@ -154,9 +158,29 @@ class LLMClient:
             await self._log(alias, spec, messages, temperature, sample_key, gen)
             return gen
 
-        async with self.sem:
-            gen = await self._call_with_retries(spec, messages, temperature, max_tokens)
-        self.cache.put(key, {k: v for k, v in asdict(gen).items() if k != "cached"})
+        # Identical request already in flight (e.g. the shared round 1 of debate and reflection running
+        # concurrently): wait for it instead of sampling a second, different answer.
+        if key in self._inflight:
+            stored = await asyncio.shield(self._inflight[key])
+            gen = Generation(**{**stored, "cached": True})
+            await self._log(alias, spec, messages, temperature, sample_key, gen)
+            return gen
+
+        fut: asyncio.Future = asyncio.get_running_loop().create_future()
+        self._inflight[key] = fut
+        try:
+            async with self.sem:
+                gen = await self._call_with_retries(spec, messages, temperature, max_tokens)
+            stored = self.cache.put(key, {k: v for k, v in asdict(gen).items() if k != "cached"})
+            if stored is not None and stored["content"] != gen.content:
+                gen = Generation(**{**stored, "cached": True})  # another process wrote first: use its answer
+            fut.set_result({k: v for k, v in asdict(gen).items() if k != "cached"})
+        except BaseException as e:
+            fut.set_exception(e)
+            fut.exception()  # mark retrieved, avoids "never retrieved" warnings when nobody waits
+            raise
+        finally:
+            self._inflight.pop(key, None)
         await self._log(alias, spec, messages, temperature, sample_key, gen)
         return gen
 

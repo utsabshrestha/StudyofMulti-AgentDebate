@@ -147,18 +147,27 @@ Only the previous round is shown (short memory). **Never pass hidden reasoning**
 | 4 Analysis | §8 (scripts can be built against smoke results while Phase 3 runs) |
 | 5 Paper / 6 Slides | IEEEtran; skeleton and related work are written in parallel with Phases 1–3 |
 
-**Main matrix, in priority order** (run P1 first; P2/P3 only if throughput allows):
-| Prio | Condition | Methods | Calls/item |
+**Pilot results (2026-12-06, n=30, 90 single-call samples per cell, thinking off unless noted)**
+| model | gsm_hard single-call acc | mmlu_pro single-call acc | truncated @4096 |
 |---|---|---|---|
-| P1 | homogeneous qwen27b | sc9, refl3x3, debate3x3 | 27 |
-| P1 | mixed [qwen27b, gemma31b, gemma12b] | refl3x3_mixed, debate3x3_mixed | 18 |
-| P2 | homogeneous gemma12b, homogeneous gemma31b | sc9, refl3x3, debate3x3 | 54 |
-| P3 | qwen27b, `update_rule: evidence` (RQ4) | debate3x3_evd | 9 |
-| P3 | qwen27b thinking ON (RQ3) | refl3x3, debate3x3 | 18 |
-| stretch | gpt-oss (reasoning_effort low) | refl3x3, debate3x3 | 18 |
+| gemma12b | 0.83 | 0.76 | ~1% |
+| gemma31b | 0.84 | 0.77 | 0% |
+| gptoss (effort low) | 0.80 | 0.79 | 0% |
+| qwen27b | 0.76 | 0.79 | 5–6% → **8/10 finish at 8192** |
+| qwen27b thinking ON | 0.89 | 0.94 (17 items) | ~1% (16384 cap) |
+→ all thinking-off models are in the 30–90% headroom band. Thinking ON is close to the ceiling on mmlu_pro.
 
-P1+P2+P3 = 126 calls/item × 300 items ≈ 38k calls. Phase 2 measures whether that fits in one night.
-If not: drop P3, then reduce n to 100.
+**Final main matrix (configs/main.yaml, n=150/dataset, launched 2026-12-06 12:24 via scripts/run_main.sh)**
+- `max_tokens` = 8192 for every thinking-off model (and gpt-oss at effort low); 16384 for thinking ON.
+- **Mixed team changed to cross-family, similar strength: [gemma31b, gptoss, qwen27b]** (three model families, pilot accuracy
+  0.775–0.805). This separates *diversity* from *capability*. The earlier idea [qwen27b, gemma31b, gemma12b] had two Gemmas
+  and a weaker member. Agents are ordered by pilot accuracy (tie-break goes to the lowest index). Caveat: gpt-oss still reasons briefly at effort low.
+| Prio | Methods | unique calls/item (round 1 shared) |
+|---|---|---|
+| P1 | sc9 / refl3x3 / debate3x3 for qwen27b, gemma31b, gptoss; refl3x3 + debate3x3 for mixed | 75 |
+| P2 | debate_evd for qwen27b and mixed (RQ4); sc9 / refl3x3 / debate3x3 for gemma12b | 33 |
+| P3 | refl3x3 + debate3x3 for qwen27b thinking ON (RQ3) | 15 |
+Total ≈ 123 × 300 ≈ 37k calls; at 180–300 calls/min this is about 2–4 h.
 
 ## 10. Open decisions (orchestrator)
 - [ ] Final n per dataset (after Phase 2)

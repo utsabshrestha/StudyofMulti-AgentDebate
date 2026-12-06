@@ -1,0 +1,23 @@
+# Phase 2 pilot: headroom (single-call accuracy) + throughput. n=30 is nested in the main n=150 split,
+# and round-1 generations are shared, so every call here is reused by configs/main.yaml.
+run_name: pilot
+
+models:
+  gemma12b:     {model: gemma-small, thinking: false}
+  qwen27b:      {model: qwen3-small, thinking: false}
+  gemma31b:     {model: gemma,       thinking: false}
+  qwen27b_think: {model: qwen3-small, thinking: true, max_tokens: 16384}
+  gptoss:       {model: gpt-oss, reasoning_effort: low, max_tokens: 8192}
+
+datasets:
+  - {name: gsm_hard, n: 30, seed: 0}
+  - {name: mmlu_pro, n: 30, seed: 0}
+
+methods:   # sc3 = the 3 shared round-1 samples (a0..a2) -> 90 single-call samples per (model, dataset)
+  - {name: sc3_gemma12b,      type: self_consistency, model: gemma12b,      k: 3, temperature: 0.7}
+  - {name: sc3_qwen27b,       type: self_consistency, model: qwen27b,       k: 3, temperature: 0.7}
+  - {name: sc3_gemma31b,      type: self_consistency, model: gemma31b,      k: 3, temperature: 0.7}
+  - {name: sc3_qwen27b_think, type: self_consistency, model: qwen27b_think, k: 3, temperature: 0.7}
+  - {name: sc3_gptoss,        type: self_consistency, model: gptoss,        k: 3, temperature: 0.7}
+
+max_concurrency: 64
