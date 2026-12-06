@@ -99,7 +99,7 @@ Only the previous round is shown (short memory). **Never pass hidden reasoning**
 |---|---|---|
 | single | 1 | round-1 prompt once |
 | self_consistency (k=9) | 9 | 9 independent round-1 samples, plurality vote. Analysis derives SC@k for k=1..9 by sub-sampling |
-| self_reflection (3 agents × 3 rounds) | 9 | each agent self-reviews alone; plurality vote over the final round. **The key control: same number of calls as debate, same structure, no peers** |
+| self_reflection (3 agents × 3 rounds) | 9 | each agent self-reviews alone; plurality vote over the final round. **The key control: same number of calls as debate, same structure, no peers.** Accepts either `model` + `n_agents` (homogeneous) or `agents: [list]` (mixed; this is the control for a mixed debate team) |
 | debate (3 agents × 3 rounds) | 9 | fully connected, previous-round exchange, plurality vote over the final round |
 
 - Ties: the tied answer from the lowest agent index wins (deterministic). The analysis also reports tie frequency.
@@ -124,19 +124,27 @@ Only the previous round is shown (short memory). **Never pass hidden reasoning**
 - **Oracle gap:** P(some agent was correct at some round, but the final answer is wrong).
 - **Unanimity:** P(all agents agree in the final round), and its accuracy when they do and when they don't.
 
-## 9. Experiment phases
+## 9. Experiment phases (RE-SCOPED 2026-12-06: the project must finish in 2–3 days)
 | Phase | Content |
 |---|---|
-| 1 Pipeline | implement everything in §3–§7; smoke test (configs/smoke.yaml) |
-| 2 Pilot | n=50: `single` + `sc9` on every candidate model × dataset → headroom + throughput → fix n, tiers, team composition |
-| 3a RQ1 | homogeneous teams (gemma12b, qwen27b, gemma31b; thinking off): sc9, refl3x3, debate3x3, debate3x3_evd |
-| 3b RQ2 | mixed team(s), e.g. [qwen27b, gemma12b, gemma31b], plus a "similar-strength" mix picked from the pilot |
-| 3c RQ3 | the best mid model with thinking on, plus one large model (gpt-oss or a flash model): sc9, refl3x3, debate3x3 |
-| 4 Analysis | §8 |
-| 5 Paper / 6 Slides | IEEEtran |
+| 1 Pipeline | implement §3–§7; smoke test (configs/smoke.yaml) |
+| 2 Pilot (~30 min) | n=30 `single` for gemma12b, qwen27b, gemma31b × gsm_hard, mmlu_pro → headroom + throughput |
+| 3 Main | ONE config `configs/main.yaml`, **n=150 per dataset** (gsm_hard, mmlu_pro), thinking off unless stated |
+| 4 Analysis | §8 (scripts can be built against smoke results while Phase 3 runs) |
+| 5 Paper / 6 Slides | IEEEtran; skeleton and related work are written in parallel with Phases 1–3 |
 
-Rough load: about 36 calls per item per team (4 methods × 9). 300 items × 2 datasets × 3 teams ≈ 65k calls for 3a alone.
-Phase 2 throughput measurements decide whether n stays at 300.
+**Main matrix, in priority order** (run P1 first; P2/P3 only if throughput allows):
+| Prio | Condition | Methods | Calls/item |
+|---|---|---|---|
+| P1 | homogeneous qwen27b | sc9, refl3x3, debate3x3 | 27 |
+| P1 | mixed [qwen27b, gemma31b, gemma12b] | refl3x3_mixed, debate3x3_mixed | 18 |
+| P2 | homogeneous gemma12b, homogeneous gemma31b | sc9, refl3x3, debate3x3 | 54 |
+| P3 | qwen27b, `update_rule: evidence` (RQ4) | debate3x3_evd | 9 |
+| P3 | qwen27b thinking ON (RQ3) | refl3x3, debate3x3 | 18 |
+| stretch | gpt-oss (reasoning_effort low) | refl3x3, debate3x3 | 18 |
+
+P1+P2+P3 = 126 calls/item × 300 items ≈ 38k calls. Phase 2 measures whether that fits in one night.
+If not: drop P3, then reduce n to 100.
 
 ## 10. Open decisions (orchestrator)
 - [ ] Final n per dataset (after Phase 2)
