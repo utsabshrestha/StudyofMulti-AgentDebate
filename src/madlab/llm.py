@@ -20,6 +20,7 @@ import os
 import random
 import sqlite3
 import time
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -99,6 +100,7 @@ class LLMClient:
         self._clients: dict[str, AsyncOpenAI] = {}
         self._timeout = timeout_s
         self._log_lock = asyncio.Lock()
+        self.retry_counts: Counter[str] = Counter()  # error kind -> number of retried attempts
 
     def _client(self, endpoint: str) -> AsyncOpenAI:
         if endpoint not in self._clients:
@@ -177,6 +179,8 @@ class LLMClient:
                 if e.status_code < 500 and e.status_code not in (408, 409, 429):
                     raise  # 4xx = our bug (bad model name, bad params): fail loudly
                 err = e
+            kind = f"{type(err).__name__}:{getattr(err, 'status_code', '')}"
+            self.retry_counts[kind] += 1
             if attempt == self.max_retries:
                 raise RuntimeError(f"{spec.alias}: giving up after {attempt + 1} attempts: {err!r}")
             await asyncio.sleep(min(60, 2**attempt) + random.random())

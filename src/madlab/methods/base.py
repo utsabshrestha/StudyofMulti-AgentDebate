@@ -29,14 +29,20 @@ class Method(ABC):
 
     async def _ask(self, res: MethodResult, item: Item, alias: str, messages: list[dict],
                    *, agent: int, round: int) -> Step:
-        gen = await self.client.chat(
-            alias, messages, temperature=self.temperature,
-            sample_key=f"{self.name}/{item.id}/a{agent}/r{round}",
-        )
+        # Round 1 is SHARED across methods (DESIGN §6): agent i's round-1 answer for a given model/temperature is
+        # the same in single, self_consistency (sample i), self_reflection and debate. The method name is not in
+        # the key, so the cache returns the identical generation. This pairs the methods: from identical starting
+        # answers, any difference comes from what happens in rounds >= 2.
+        if round == 1:
+            sample_key = f"shared/{item.id}/a{agent}/r1"
+        else:
+            sample_key = f"{self.name}/{item.id}/a{agent}/r{round}"
+        gen = await self.client.chat(alias, messages, temperature=self.temperature, sample_key=sample_key)
+        truncated = gen.finish_reason == "length"
         step = Step(agent=agent, model=alias, round=round,
-                    parsed_answer=extract_answer(gen.content, item.answer_type),
+                    parsed_answer=None if truncated else extract_answer(gen.content, item.answer_type),
                     content=gen.content, prompt_tokens=gen.prompt_tokens,
-                    completion_tokens=gen.completion_tokens)
+                    completion_tokens=gen.completion_tokens, finish_reason=gen.finish_reason)
         res.steps.append(step)
         res.n_calls += 1
         res.prompt_tokens += gen.prompt_tokens

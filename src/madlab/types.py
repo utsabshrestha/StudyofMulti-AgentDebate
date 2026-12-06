@@ -41,6 +41,7 @@ class Step:
     content: str
     prompt_tokens: int
     completion_tokens: int
+    finish_reason: str = ""      # "length" = truncated at max_tokens -> parsed_answer is forced to None
 
 
 @dataclass

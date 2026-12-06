@@ -55,6 +55,9 @@ batch and keep the `served_model` field (logged automatically) as the ground tru
 - numeric: last `#### x` → last `\boxed{x}` → last number. Tolerance 1e-4 relative.
 - mc: last `Answer: X` / `Answer: (X)` → last `(X)`; X ∈ A–J.
 - Unparseable = wrong for accuracy, but **report the unparseable rate** per method. If it is above 2%, fix the parser or prompt.
+- **Truncated output (`finish_reason == "length"`) counts as unparseable** (parsed_answer = None), because fallback parsing
+  of cut-off text produces fake answers. Report the truncation rate per method. (Adopted from report 001.)
+- mc also accepts `**Answer:** X`, `Final Answer: X`, and `\boxed{X}`; numeric handles `\frac{a}{b}` and the unicode minus sign.
 
 ## 5. Prompts (implemented in `src/madlab/prompts.py`; quoted verbatim in the paper appendix)
 Use no system prompt (behavior differs across models). Present other agents' answers anonymously as "Agent 1", "Agent 2", in agent-index
@@ -103,6 +106,11 @@ Only the previous round is shown (short memory). **Never pass hidden reasoning**
 | debate (3 agents × 3 rounds) | 9 | fully connected, previous-round exchange, plurality vote over the final round |
 
 - Ties: the tied answer from the lowest agent index wins (deterministic). The analysis also reports tie frequency.
+- **Round 1 is shared across methods** (decided 2026-12-06): agent i's round-1 generation for a given model and
+  temperature uses the cache key `shared/{item}/a{i}/r1`, so single = SC sample 0, and SC samples 0–2 = the round-1 answers
+  of the reflection and debate agents. Reflection and debate therefore start from **identical** answers. That makes the comparison
+  paired (any difference comes only from rounds ≥ 2) and saves 6 calls per item per team. Token accounting still charges each
+  method for the shared calls, as if it had made them itself.
 - Temperature 0.7 for everything (diversity is needed for voting/debate). `single` = the same distribution as SC sample 1.
 - Cost is reported as **calls, prompt tokens, completion tokens** (reasoning tokens are inside completion tokens on NRP).
   Debate is expected to have more *prompt* tokens than reflection at the same number of calls. This is part of the finding.
@@ -119,8 +127,14 @@ Only the previous round is shown (short memory). **Never pass hidden reasoning**
 - **Accuracy** with 95% bootstrap CI over items (1,000 resamples). **Paired** comparisons between methods on
   the same items (paired bootstrap of the difference, or McNemar).
 - **Accuracy vs. cost** plot: x = mean total tokens per item; SC@k curve plus single points for reflection and debate.
-- **Flip analysis** (debate and reflection), per agent, per round transition r-1→r: C→W, W→C, C→C, W→W rates.
-- **Conformity:** P(agent switches to its peers' round-(r-1) plurality answer | its own answer differed from it).
+- **Flip analysis** (debate and reflection), per agent, per round transition r-1→r. Use **conditional** rates:
+  harmful flip = P(wrong at r | correct at r-1) ("vulnerability", as in Bertalanič); helpful flip = P(correct at r | wrong at r-1).
+  The figure may also show the unconditional shares of C→C, C→W, W→C, W→W.
+- **Conformity:** computed only where the agent's two peers **agree** with each other at r-1 and the agent differs from them:
+  P(agent adopts the peers' answer at r). Report how many cases qualify.
+  **Chance baseline:** compute the same quantity for self_reflection (where peers are invisible). Debate minus
+  reflection = the effect of communication. (Adopted from report 002.)
+- Cost/latency analysis from `calls.jsonl` must filter `cached == false` (cache hits are logged too).
 - **Oracle gap:** P(some agent was correct at some round, but the final answer is wrong).
 - **Unanimity:** P(all agents agree in the final round), and its accuracy when they do and when they don't.
 

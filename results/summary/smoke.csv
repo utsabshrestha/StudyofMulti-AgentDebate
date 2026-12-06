@@ -1,0 +1,15 @@
+dataset,method,n,n_errors,accuracy,unparseable_rate,step_unparseable_rate,mean_calls,mean_prompt_tokens,mean_completion_tokens
+gsm_hard,debate3x3_mixed,5,0,1.0,0.0,0.0,9.0,10897.8,4577.4
+gsm_hard,debate3x3_qwen27b,5,0,0.8,0.0,0.0,9.0,15480.0,6695.6
+gsm_hard,debate3x3_qwen27b_evd,5,0,0.8,0.0,0.0,9.0,12840.0,5750.2
+gsm_hard,refl3x3_mixed,5,0,1.0,0.0,0.0,9.0,4365.6,4686.8
+gsm_hard,refl3x3_qwen27b,5,0,0.8,0.0,0.0,9.0,6367.4,7789.0
+gsm_hard,sc9_qwen27b,5,0,0.8,0.0,0.0,9.0,849.6,6294.2
+gsm_hard,single_qwen27b,5,0,0.8,0.0,0.0,1.0,94.4,545.2
+mmlu_pro,debate3x3_mixed,5,0,0.8,0.0,0.0,9.0,15606.8,6309.4
+mmlu_pro,debate3x3_qwen27b,5,0,0.8,0.0,0.0,9.0,21560.4,8596.0
+mmlu_pro,debate3x3_qwen27b_evd,5,0,0.8,0.0,0.022222222222222223,9.0,20963.4,8488.6
+mmlu_pro,refl3x3_mixed,5,0,1.0,0.0,0.022222222222222223,9.0,6735.0,6950.6
+mmlu_pro,refl3x3_qwen27b,5,0,0.8,0.0,0.0,9.0,9976.2,10924.8
+mmlu_pro,sc9_qwen27b,5,0,0.8,0.0,0.044444444444444446,9.0,1614.6,12889.0
+mmlu_pro,single_qwen27b,5,0,0.8,0.2,0.2,1.0,179.4,1401.0
