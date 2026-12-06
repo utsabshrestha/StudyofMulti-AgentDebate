@@ -1,0 +1,26 @@
+[project]
+name = "madlab"
+version = "0.1.0"
+description = "Cost-matched experiments on multi-agent debate with open-weight LLMs (course project)"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "openai>=1.40",
+    "python-dotenv>=1.0",
+    "pyyaml>=6.0",
+    "datasets>=2.20",
+    "tqdm>=4.66",
+    "pandas>=2.2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/madlab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
