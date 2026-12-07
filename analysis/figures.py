@@ -16,6 +16,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
+from matplotlib.legend_handler import HandlerTuple  # noqa: E402
 from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter  # noqa: E402
 
 from analysis.data import DATASET_LABEL  # noqa: E402
@@ -180,8 +181,15 @@ def flips(fl: pd.DataFrame, conds: list[str], colors: dict[str, str], shorts: di
                 if np.isnan(v):
                     continue
                 x = j - 0.4 + w * (t + 0.5)
-                ax.bar(x, v, width=w * 0.9, color=colors[c] if kind != "refl" else "white",
-                       edgecolor=colors[c], hatch=HATCH[kind], linewidth=0.8)
+                if kind == "debate_evd":
+                    # Hatching is drawn in the edge colour, so a team-coloured edge hides it on a team-coloured
+                    # fill. Draw the hatch in white, then the team-coloured outline as a separate unfilled bar.
+                    ax.bar(x, v, width=w * 0.9, color=colors[c], edgecolor="white", hatch=HATCH[kind],
+                           linewidth=0)
+                    ax.bar(x, v, width=w * 0.9, fill=False, edgecolor=colors[c], linewidth=0.8)
+                else:
+                    ax.bar(x, v, width=w * 0.9, color=colors[c] if kind != "refl" else "white",
+                           edgecolor=colors[c], hatch=HATCH[kind], linewidth=0.8)
         ax.set_ylabel(ylab)
         _grid(ax)
         ax.grid(axis="x", visible=False)
@@ -190,11 +198,20 @@ def flips(fl: pd.DataFrame, conds: list[str], colors: dict[str, str], shorts: di
                             else "center")
     scope = "both datasets" if pooled_ds == "pooled" else DATASET_LABEL.get(pooled_ds, pooled_ds)
     axes[0].set_title(f"Per agent, rounds 1→2 and 2→3 pooled, {scope}", fontsize=7)
-    mh = [Patch(facecolor={"refl": "white", "debate": "#777777", "debate_evd": "#bbbbbb"}[k], edgecolor="#555555",
-                hatch=HATCH[k],
-                label=KIND_LABEL[k]) for k in kinds]
+    # Legend swatches are drawn the same way as the bars (evidence rule: white hatch on a filled swatch, with a
+    # separate dark outline overlaid through HandlerTuple).
+    mh, labels = [], []
+    for k in kinds:
+        if k == "debate_evd":
+            mh.append((Patch(facecolor="#777777", edgecolor="white", hatch=HATCH[k], linewidth=0),
+                       Patch(fill=False, edgecolor="#555555")))
+        else:
+            mh.append(Patch(facecolor={"refl": "white", "debate": "#777777"}[k], edgecolor="#555555",
+                            hatch=HATCH[k]))
+        labels.append(KIND_LABEL[k])
     fig.tight_layout(h_pad=0.5)
-    fig.legend(handles=mh, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=len(mh), frameon=False)
+    fig.legend(handles=mh, labels=labels, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=len(mh),
+               frameon=False, handler_map={tuple: HandlerTuple(ndivide=1, pad=0)})
     fig.savefig(out)
     plt.close(fig)
     return True
