@@ -248,3 +248,69 @@ def test_end_to_end_tables(tiny_run):
     paired = T.paired_table(run).set_index("comparison")
     p = paired.loc["debate - refl"]
     assert p["diff"] == pytest.approx(1 / 3) and (p.n_a_only, p.n_b_only) == (1, 0) and p.mcnemar_p == 1.0
+
+
+# ----------------------------------------------------------------------------------------------- handoff 005
+from analysis import extra as X  # noqa: E402
+from analysis.data import ItemRec  # noqa: E402
+
+
+def test_contested_filter_unparseable_is_its_own_answer():
+    assert not X.contested(["7", "7", "7"])
+    assert X.contested(["7", "7", "8"])
+    assert X.contested(["7", "7", None])          # None differs from "7"
+    assert X.contested([None, None, None])        # None is never equal to another None
+    assert X.contested(["A", "B", "C"])
+
+
+def test_holm_known_vector():
+    # sorted p: .01*4=.04, .02*3=.06, .03*2=.06 (monotone), .04*1=.04 -> max-so-far .06
+    adj = M.holm([0.04, 0.01, 0.03, 0.02])
+    assert adj == pytest.approx([0.06, 0.04, 0.06, 0.06])
+    adj = M.holm([0.5, float("nan"), 0.001])       # NaN stays out of the family (m = 2)
+    assert adj[0] == pytest.approx(0.5) and math.isnan(adj[1]) and adj[2] == pytest.approx(0.002)
+    assert M.holm([0.9, 0.8]) == pytest.approx([1.0, 1.0])  # 0.8*2 capped at 1; monotone
+
+
+def test_holm_column_only_pooled_rows():
+    import pandas as pd
+    df = pd.DataFrame({"dataset": ["pooled", "gsm_hard", "pooled"], "mcnemar_p": [0.01, 0.001, 0.04]})
+    out = X.holm_column(df)
+    assert out[0] == pytest.approx(0.02) and math.isnan(out[1]) and out[2] == pytest.approx(0.04)
+
+
+def test_sign_test_equals_mcnemar_on_binary():
+    a = [1, 1, 1, 0, 1, 0, 1, 1]
+    b = [0, 0, 1, 0, 0, 1, 0, 1]
+    assert M.sign_test(a, b) == M.mcnemar_exact([bool(v) for v in a], [bool(v) for v in b])
+
+
+def _item(ans, gold, final):
+    corr = [[a == gold for a in row] for row in ans]
+    return ItemRec(item_id="t/1", dataset="gsm_hard", gold=gold, atype="numeric", final=final, correct=final == gold,
+                   ans=ans, corr=corr, finish=[[""] * 3] * len(ans), pt=[[0] * 3] * len(ans),
+                   ct=[[0] * 3] * len(ans), n_calls=9, prompt_tokens=0, completion_tokens=0)
+
+
+def test_per_member_attribution():
+    # agent 1 is the lone dissenter at r1 (wrong) and adopts its agreeing peers' answer at r2 (conformity 1/1,
+    # helpful flip); agent 2 flips C->W at r3. The final answer equals agents 0 and 2's round-1 answer.
+    ans = [["5", "9", "5"],
+           ["5", "5", "5"],
+           ["5", "5", "4"]]
+    x = _item(ans, gold="5", final="5")
+    assert X.conformity_counts_agent(ans, 1) == (1, 1)
+    assert X.conformity_counts_agent(ans, 0) == (0, 0)
+    assert X.conformity_counts_agent(ans, 2) == (0, 0)
+    # per-agent counts add up to the team-level DESIGN §8 counts
+    team = M.conformity_counts(ans)
+    assert sum(X.conformity_counts_agent(ans, i)[0] for i in range(3)) == sum(q for q, _ in team.values())
+    assert X.flip_counts_agent(x.corr, 1) == {"WC": 1, "CC": 1}
+    assert X.flip_counts_agent(x.corr, 2) == {"CC": 1, "CW": 1}
+    rows = X._member_rows({}, [x], ["g", "o", "q"], None, {"t/1"})
+    by = {r["member"]: r for r in rows}
+    assert by["g"]["r1_win_share"] == 1.0 and by["o"]["r1_win_share"] == 0.0 and by["q"]["r1_win_share"] == 1.0
+    assert by["o"]["helpful_rate"] == 1.0 and by["q"]["harmful_rate"] == pytest.approx(0.5)
+    assert by["o"]["n_r1_alone"] == 1 and by["o"]["n_r1_alone_won"] == 0
+    assert by["g"]["n_r1_alone"] == 0                      # "5" is shared with agent 2
+    assert X.vote_correct(ans[0], x.corr[0]) is True

@@ -138,6 +138,12 @@ Only the previous round is shown (short memory). **Never pass hidden reasoning**
 - Cost/latency analysis from `calls.jsonl` must filter `cached == false` (cache hits are logged too).
 - **Oracle gap:** P(some agent was correct at some round, but the final answer is wrong).
 - **Unanimity:** P(all agents agree in the final round), and its accuracy when they do and when they don't.
+- **Contested items** (added 2026-12-06 after report 004): items whose 3 round-1 answers are not all equal (unparseable = distinct from
+  everything). Round 1 is shared, so the subset is fixed before any method acts. All accuracy/paired tests are repeated on it (`main_contested.csv`).
+- **Multiple comparisons:** Holm–Bonferroni over the pooled paired tests as one family (`p_holm` in `main_paired.csv`); the contested pooled
+  tests form a separate family. The paper says "significant" only for p_holm < 0.05.
+- **Mixed-team members:** per-member flips/conformity and the round-1 vote paired test (`main_mixed_members.csv`) separate "who votes"
+  from "what the exchange adds".
 
 ## 9. Experiment phases (RE-SCOPED 2026-12-06: the project must finish in 2–3 days)
 | Phase | Content |

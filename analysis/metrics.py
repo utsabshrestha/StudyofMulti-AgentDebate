@@ -184,3 +184,32 @@ def wilson(num: int, den: int, z: float = 1.959964) -> tuple[float, float]:
     centre = (p + c / 2) / (1 + c)
     half = z * np.sqrt(p * (1 - p) / den + c / (4 * den)) / (1 + c)
     return float(centre - half), float(centre + half)
+
+
+# ----------------------------------------------------------------------------------------------- multiple comparisons
+def holm(pvals: Sequence[float]) -> list[float]:
+    """Holm-Bonferroni adjusted p-values (step-down), same order as the input. NaN entries are left out of the
+    family and stay NaN. Adjusted p_(i) = max_{j<=i} min(1, (m - j + 1) * p_(j)) over the sorted p-values, so
+    'p_holm < alpha' is exactly Holm's rejection rule at family-wise level alpha."""
+    p = np.asarray(pvals, dtype=float)
+    out = np.full(len(p), np.nan)
+    ok = np.flatnonzero(~np.isnan(p))
+    m = len(ok)
+    if m == 0:
+        return out.tolist()
+    order = ok[np.argsort(p[ok], kind="stable")]
+    running = 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (m - rank) * p[i]))
+        out[i] = running
+    return out.tolist()
+
+
+def sign_test(a: Sequence[float], b: Sequence[float]) -> tuple[int, int, float]:
+    """Exact two-sided sign test on paired per-item scores: (n items with a > b, n with b > a, p). Ties are
+    dropped. For 0/1 scores this is exactly the McNemar exact test."""
+    a_more = sum(1 for x, y in zip(a, b) if x > y)
+    b_more = sum(1 for x, y in zip(a, b) if y > x)
+    n = a_more + b_more
+    p = 1.0 if n == 0 else float(binomtest(a_more, n, 0.5, alternative="two-sided").pvalue)
+    return a_more, b_more, p

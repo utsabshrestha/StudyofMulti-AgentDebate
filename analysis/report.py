@@ -7,8 +7,9 @@ exists, and outputs that need missing methods are skipped with a printed note.
 
 Writes
   results/summary/{run}_main.csv, _paired.csv, _sck.csv, _by_round.csv, _flips.csv, _conformity.csv, _calls.csv,
+  results/summary/{run}_contested.csv, _mixed_members.csv     (handoff 005 extra analyses)
   results/summary/{run}_headline.md
-  paper/tables/{run}_main.tex, {run}_conformity.tex          (booktabs tabular, no table environment)
+  paper/tables/{run}_main.tex, {run}_conformity.tex, {run}_contested.tex  (booktabs tabular, no table environment)
   paper/figures/acc_vs_tokens.pdf, acc_by_round.pdf, flips.pdf  (main run)  |  {run}_*.pdf (any other run)
 """
 from __future__ import annotations
@@ -21,6 +22,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from analysis import extra as X
 from analysis import figures as F
 from analysis import tables as T
 from analysis.data import DATASET_LABEL, ROOT, Run, load_run, read_calls
@@ -292,6 +294,118 @@ def headline(run: Run, main, paired, sck, flips, conf, calls) -> str:
     return "\n".join(L)
 
 
+def contested_tex(con: pd.DataFrame, run: Run) -> str:
+    """Pooled contested-item table (005-A): accuracy (%) on items whose round-1 answers were not unanimous."""
+    scope = "pooled" if "pooled" in set(con.dataset) else con.dataset.iloc[0]
+    c = con[con.dataset == scope]
+    lines = ["\\begin{tabular}{@{}lccccccc@{}}", "\\toprule",
+             "Condition & $n$ & R1 vote & Refl. & Debate & Deb.-evd & SC@9 & Debate$-$Refl. [95\\% CI] \\\\",
+             "\\midrule"]
+    for cond in run.conditions:
+        sub = c[c.condition == cond]
+        if sub.empty:
+            continue
+        acc = sub[sub.row_type == "accuracy"].set_index("kind")
+        cell = (lambda k: _pct(acc.loc[k, "accuracy"]) if k in acc.index else "--")
+        pr = sub[(sub.row_type == "paired") & (sub.comparison == "debate - refl")]
+        sg = (lambda v: f"{100 * v:+.1f}".replace("-", "$-$"))
+        d = "--" if pr.empty else f"{sg(pr.iloc[0]['diff'])} [{sg(pr.iloc[0].diff_lo)}, {sg(pr.iloc[0].diff_hi)}]"
+        lines.append(" & ".join([_tex_cond(run, cond), str(int(sub.n_contested.iloc[0])), cell("r1_vote"),
+                                 cell("refl"), cell("debate"), cell("debate_evd"), cell("sc"), d]) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}", ""]
+    return "\n".join(lines)
+
+
+def _p(v) -> str:
+    return "n/a" if v is None or (isinstance(v, float) and math.isnan(v)) else f"{v:.3g}"
+
+
+def extra_headline(run: Run, paired, contested, members, flips, conf, r1chk) -> str:
+    """'Extra analyses (005)' section appended to {run}_headline.md. Numbers only."""
+    L = ["", "## Extra analyses (005)", "",
+         f"Round-1 sharing check: {r1chk['n_team_items_checked']} (team, dataset, item) cases compared across "
+         f"SC samples 0-2 / refl / debate / debate_evd; {r1chk['n_mismatched']} mismatched.", ""]
+    L.append("### A. Contested items (round-1 answers not unanimous; unparseable = its own answer)")
+    if contested.empty:
+        L.append("- no reflection/debate results")
+    else:
+        for scope in ["pooled"] + [d for d in run.datasets]:
+            sub = contested[contested.dataset == scope]
+            if sub.empty:
+                continue
+            L.append(f"- **{scope}**")
+            for cond in run.conditions:
+                s = sub[sub.condition == cond]
+                if s.empty:
+                    continue
+                acc = s[s.row_type == "accuracy"]
+                n, nall = int(s.n_contested.iloc[0]), int(s.n_items.iloc[0])
+                parts = []
+                for _, r in acc.iterrows():
+                    fb = ("" if r.kind == "r1_vote" else
+                          f", fixed {int(r.n_fixed_vs_r1)} / broke {int(r.n_broken_vs_r1)}")
+                    parts.append(f"{r.method} {100 * r.accuracy:.1f} [{100 * r.acc_lo:.1f}, {100 * r.acc_hi:.1f}]{fb}")
+                L.append(f"  - {cond}: n contested {n}/{nall} ({100 * n / nall:.1f}%); " + "; ".join(parts))
+                for _, r in s[s.row_type == "paired"].iterrows():
+                    holm = f", p_holm={_p(r.p_holm)}" if scope == "pooled" else ""
+                    L.append(f"    - {r.comparison}: {100 * r['diff']:+.1f} pts [{100 * r.diff_lo:+.1f}, "
+                             f"{100 * r.diff_hi:+.1f}], McNemar p={_p(r.mcnemar_p)}{holm} "
+                             f"({int(r.n_a_only)} vs {int(r.n_b_only)})")
+    L.append("")
+    L.append("### B. Thinking ON vs OFF (paired, same items; tokens per item, or per call for round-1 single)")
+    th = paired[paired.comparison.astype(str).str.contains("think - nothink")] if len(paired) else paired
+    if th.empty:
+        L.append("- no thinking-on / thinking-off pair in this run")
+    for _, r in th.iterrows():
+        L.append(f"- {r.dataset} {r.comparison}: {100 * r.acc_a:.1f} vs {100 * r.acc_b:.1f}, "
+                 f"diff {100 * r['diff']:+.1f} [{100 * r.diff_lo:+.1f}, {100 * r.diff_hi:+.1f}], {r.test} "
+                 f"p={_p(r.p_value)} ({int(r.n_a_only)} vs {int(r.n_b_only)}); tokens {r.tokens_a:,.0f} vs "
+                 f"{r.tokens_b:,.0f}" + (f"; p_holm={_p(r.p_holm)}" if r.dataset == "pooled" else ""))
+    L.append("")
+    L.append("### C. Holm-Bonferroni (pooled rows only)")
+    if len(paired):
+        pp = paired[paired.dataset == "pooled"]
+        surv = pp[pp.p_holm < 0.05]
+        L.append(f"- `{run.name}_paired.csv`: {len(pp)} pooled tests, {int((pp.p_value < 0.05).sum())} with raw "
+                 f"p<0.05, {len(surv)} with p_holm<0.05")
+        for _, r in surv.iterrows():
+            L.append(f"  - {r.comparison} ({r.condition_a} vs {r.condition_b}): p={_p(r.p_value)}, "
+                     f"p_holm={_p(r.p_holm)}")
+    if not contested.empty:
+        cp = contested[(contested.dataset == "pooled") & (contested.row_type == "paired")]
+        L.append(f"- `{run.name}_contested.csv`: {len(cp)} pooled tests, {int((cp.mcnemar_p < 0.05).sum())} with raw "
+                 f"p<0.05, {int((cp.p_holm < 0.05).sum())} with p_holm<0.05")
+    L.append("")
+    L.append("### D. Mixed-team members (pooled; CIs = item-level cluster bootstrap)")
+    if members.empty:
+        L.append("- no mixed team in this run")
+    else:
+        for _, r in members[members.dataset == "pooled"].iterrows():
+            L.append(f"- {r.method_name} / {r.member}: r1 acc {100 * r.r1_acc:.1f} -> final-round {100 * r.final_round_acc:.1f}; "
+                     f"C->W {100 * r.harmful_rate:.1f} [{100 * r.harmful_ci_lo:.1f}, {100 * r.harmful_ci_hi:.1f}]; "
+                     f"W->C {100 * r.helpful_rate:.1f} [{100 * r.helpful_ci_lo:.1f}, {100 * r.helpful_ci_hi:.1f}]; "
+                     f"conformity {100 * r.conformity:.1f} [{100 * r.conf_ci_lo:.1f}, {100 * r.conf_ci_hi:.1f}] "
+                     f"(n={int(r.conf_n_qualifying)}); r1 answer = final {100 * r.r1_win_share:.1f}% of all items, "
+                     f"{100 * r.r1_win_share_contested:.1f}% of {int(r.n_contested)} contested; lone r1 answer won "
+                     f"{int(r.n_r1_alone_won)}/{int(r.n_r1_alone)}")
+        for mcond in dict.fromkeys(members.condition):
+            team = next(m.team for m in run.methods.values() if m.condition == mcond)
+            for alias in dict.fromkeys(team):
+                hom = next((m.condition for m in run.methods.values() if m.team == [alias] * len(team)), None)
+                if hom is None:
+                    continue
+                v = X.r1_vote_paired(run, mcond, hom)
+                v = v[v.dataset == "pooled"]
+                if len(v):
+                    r = v.iloc[0]
+                    L.append(f"- round-1 vote, {run.cond_short(mcond)} - {hom} (before any exchange): "
+                             f"{100 * r.acc_a:.1f} vs {100 * r.acc_b:.1f}, {100 * r['diff']:+.1f} "
+                             f"[{100 * r.diff_lo:+.1f}, {100 * r.diff_hi:+.1f}], McNemar p={_p(r.mcnemar_p)} "
+                             f"({int(r.n_a_only)} vs {int(r.n_b_only)}; not in the Holm family)")
+    L.append("")
+    return "\n".join(L)
+
+
 # ----------------------------------------------------------------------------------------------- main
 def run_report(name: str, fig_prefix: str | None = None) -> dict[str, Path]:
     t0 = time.time()
@@ -320,7 +434,24 @@ def run_report(name: str, fig_prefix: str | None = None) -> dict[str, Path]:
     paired = T.paired_table(run)
     if paired.empty:
         print(f"[{name}] note: no method pairs on shared items -> no paired tests")
+    think = X.think_rows(run)                      # 005-B: thinking ON vs OFF, appended rows
+    if not think.empty:
+        paired = pd.concat([paired, think], ignore_index=True)
+    paired = X.add_test_columns(paired)           # 005-C: test, p_value, p_holm (pooled rows = one family)
     save_csv(paired, "paired")
+
+    r1chk = X.round1_check(run)                    # 005-A
+    if r1chk["n_mismatched"]:
+        run.warnings.append(f"round 1 differs between methods of the same team on {r1chk['n_mismatched']} items: "
+                            f"{r1chk['examples']}")
+    contested = X.contested_table(run)
+    if not contested.empty:
+        save_csv(contested, "contested")
+        (PAPER_TABLES / f"{name}_contested.tex").write_text(contested_tex(contested, run))
+        written["contested_tex"] = PAPER_TABLES / f"{name}_contested.tex"
+    members = X.members_table(run)                 # 005-D
+    if not members.empty:
+        save_csv(members, "mixed_members")
 
     sck = T.sck_table(run)
     if sck.empty:
@@ -358,7 +489,8 @@ def run_report(name: str, fig_prefix: str | None = None) -> dict[str, Path]:
             print(f"[{name}] note: no data for figure {key}, skipped")
 
     hl = SUMMARY / f"{name}_headline.md"
-    hl.write_text(headline(run, main, paired, sck, flips, conf, calls))
+    hl.write_text(headline(run, main, paired, sck, flips, conf, calls)
+                  + extra_headline(run, paired, contested, members, flips, conf, r1chk))
     written["headline"] = hl
     for w in run.warnings:
         print(f"[{name}] WARNING: {w}")
