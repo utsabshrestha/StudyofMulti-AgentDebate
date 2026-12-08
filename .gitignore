@@ -12,3 +12,7 @@ paper/*.bbl
 paper/*.blg
 paper/*.out
 paper/*.pdf
+
+# Paper and slides are kept local only (not in the repo)
+paper/
+slides/
