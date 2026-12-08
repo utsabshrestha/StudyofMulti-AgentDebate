@@ -13,6 +13,9 @@ paper/*.blg
 paper/*.out
 paper/*.pdf
 
-# Paper and slides are kept local only (not in the repo)
+# Kept local only (not in the repo): paper, slides, and project-management notes
 paper/
 slides/
+CLAUDE.md
+STATUS.md
+handoffs/
